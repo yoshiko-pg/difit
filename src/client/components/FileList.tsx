@@ -181,20 +181,16 @@ export const FileList = memo(function FileList({
   const stickyContainerStyle = {
     '--dir-row-height': 'calc(var(--spacing, 0.25rem) * 9)',
   } as CSSProperties;
+  // Sticky directory headers stack one per ancestor directory: a header pins
+  // below that stack, and a row scrolled into view must land below it too
+  const getStickyHeadersHeight = (depth: number) =>
+    shouldUseStickyDirectoryHeaders ? `calc(${depth} * var(--dir-row-height))` : undefined;
 
   // Initialize with all directories expanded
   const [expandedDirs, setExpandedDirs] = useState<Set<string>>(
     () => new Set(getAllDirectoryPaths(fileTree)),
   );
   const [filterText, setFilterText] = useState('');
-
-  // Follow the active file: bring its row into view whenever it changes
-  useEffect(() => {
-    if (!activeFilePath) return;
-    scrollContainerRef.current
-      ?.querySelector('[aria-current="true"]')
-      ?.scrollIntoView({ block: 'nearest' });
-  }, [activeFilePath]);
 
   const commentCountMap = useMemo(() => {
     const counts = new Map<string, number>();
@@ -283,6 +279,21 @@ export const FileList = memo(function FileList({
   const allPaths = useMemo(() => getAllDirectoryPaths(fileTree), [fileTree]);
   const isAllExpanded = expandedDirs.size === allPaths.length && allPaths.length > 0;
 
+  // A collapsed directory hides the active file and stands in for it in the tree.
+  // Directory paths run outermost first, so this finds the one that is rendered.
+  const hidingDirectoryPath = activeFilePath
+    ? allPaths.find((path) => !expandedDirs.has(path) && activeFilePath.startsWith(`${path}/`))
+    : undefined;
+
+  // Follow the active file: bring the row standing for it into view whenever
+  // that row changes, as the diff scrolls or as directories open and close on it
+  useEffect(() => {
+    if (!activeFilePath) return;
+    scrollContainerRef.current
+      ?.querySelector('[aria-current="true"]')
+      ?.scrollIntoView({ block: 'nearest' });
+  }, [activeFilePath, hidingDirectoryPath]);
+
   const toggleAllDirectories = () => {
     // If all directories are expanded, collapse all. Otherwise, expand all.
     if (isAllExpanded) {
@@ -339,6 +350,7 @@ export const FileList = memo(function FileList({
     if (node.isDirectory && node.children) {
       const isExpanded = expandedDirs.has(node.path);
       const isReviewed = reviewedDirectoryPaths.has(node.path);
+      const isActive = node.path === hidingDirectoryPath;
 
       return (
         <div
@@ -355,17 +367,17 @@ export const FileList = memo(function FileList({
         >
           {node.name && (
             <div
-              className={`${shouldUseStickyDirectoryHeaders ? 'sticky ' : ''}group flex h-9 items-center gap-2 bg-github-bg-secondary px-4 hover:bg-github-bg-tertiary cursor-pointer ${
-                isReviewed ? 'opacity-70' : ''
-              }`}
+              className={`${shouldUseStickyDirectoryHeaders ? 'sticky ' : ''}group flex h-9 items-center gap-2 ${
+                isActive ? 'bg-github-bg-tertiary' : 'bg-github-bg-secondary'
+              } px-4 hover:bg-github-bg-tertiary cursor-pointer ${isReviewed ? 'opacity-70' : ''}`}
+              aria-current={isActive ? 'true' : undefined}
               data-dir-header="true"
               data-tree-row="true"
               data-depth={depth}
               style={{
                 paddingLeft: getTreeRowPaddingLeft(depth),
-                top: shouldUseStickyDirectoryHeaders
-                  ? `calc(${depth} * var(--dir-row-height))`
-                  : undefined,
+                top: getStickyHeadersHeight(depth),
+                scrollMarginTop: getStickyHeadersHeight(depth),
                 zIndex: shouldUseStickyDirectoryHeaders ? 1000 - depth : undefined,
               }}
               onClick={(event) => handleDirectoryClick(event, node.path)}
@@ -422,10 +434,7 @@ export const FileList = memo(function FileList({
           data-depth={depth}
           style={{
             paddingLeft: getTreeRowPaddingLeft(depth),
-            // Keep revealed rows clear of the sticky headers of their ancestor directories
-            scrollMarginTop: shouldUseStickyDirectoryHeaders
-              ? `calc(${depth} * var(--dir-row-height))`
-              : undefined,
+            scrollMarginTop: getStickyHeadersHeight(depth),
           }}
           onClick={() => {
             onScrollToFile(file.path);

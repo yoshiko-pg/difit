@@ -186,6 +186,41 @@ describe('FileList', () => {
       expect(getTreeRow('src/client/App.tsx')).toHaveAttribute('aria-current', 'true');
     });
 
+    it('marks the outermost collapsed directory that hides the active file', () => {
+      render(<FileList {...props} activeFilePath="src/cli/index.ts" />);
+
+      fireEvent.click(screen.getByTitle('Collapse all'));
+      expect(getTreeRow('src')).toHaveAttribute('aria-current', 'true');
+
+      fireEvent.click(getTreeRow('src'));
+      expect(getTreeRow('src')).not.toHaveAttribute('aria-current');
+      expect(getTreeRow('cli')).toHaveAttribute('aria-current', 'true');
+      expect(getTreeRow('client')).not.toHaveAttribute('aria-current');
+
+      fireEvent.click(getTreeRow('cli'));
+      expect(getTreeRow('cli')).not.toHaveAttribute('aria-current');
+      expect(getTreeRow('src/cli/index.ts')).toHaveAttribute('aria-current', 'true');
+    });
+
+    it('follows the active file as the directories hiding it open', () => {
+      render(<FileList {...props} activeFilePath="src/cli/index.ts" />);
+      fireEvent.click(screen.getByTitle('Collapse all'));
+      const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView');
+
+      fireEvent.click(getTreeRow('src'));
+      expect(scrollIntoView.mock.contexts).toEqual([getTreeRow('cli')]);
+
+      fireEvent.click(getTreeRow('client'));
+      expect(scrollIntoView).toHaveBeenCalledTimes(1);
+
+      fireEvent.click(getTreeRow('cli'));
+      expect(scrollIntoView.mock.contexts).toEqual([
+        getTreeRow('cli'),
+        getTreeRow('src/cli/index.ts'),
+      ]);
+      scrollIntoView.mockRestore();
+    });
+
     it('scrolls the active file row into view when the active file changes', () => {
       const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView');
       const { rerender } = render(<FileList {...props} activeFilePath={null} />);
