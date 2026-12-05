@@ -12,7 +12,15 @@ import {
   ChevronsDownUp,
   ChevronsUpDown,
 } from 'lucide-react';
-import { memo, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
+import {
+  memo,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent,
+} from 'react';
 
 import { type DiffFile, type CommentThread } from '../../types/diff';
 import { isSafariBrowser } from '../utils/browser';
@@ -27,7 +35,7 @@ interface FileListProps {
   reviewedFiles: Set<string>;
   onToggleReviewed: (path: string) => void;
   onToggleFolderReviewed: (path: string, reviewed: boolean) => void;
-  selectedFileIndex: number | null;
+  activeFilePath: string | null;
 }
 
 interface TreeNode {
@@ -161,7 +169,7 @@ export const FileList = memo(function FileList({
   reviewedFiles,
   onToggleReviewed,
   onToggleFolderReviewed,
-  selectedFileIndex,
+  activeFilePath,
 }: FileListProps) {
   const fileTree = useMemo(() => buildFileTree(files), [files]);
   const shouldUseStickyDirectoryHeaders = useMemo(
@@ -180,6 +188,14 @@ export const FileList = memo(function FileList({
   );
   const [filterText, setFilterText] = useState('');
 
+  // Follow the active file: bring its row into view whenever it changes
+  useEffect(() => {
+    if (!activeFilePath) return;
+    scrollContainerRef.current
+      ?.querySelector('[aria-current="true"]')
+      ?.scrollIntoView({ block: 'nearest' });
+  }, [activeFilePath]);
+
   const commentCountMap = useMemo(() => {
     const counts = new Map<string, number>();
     comments.forEach((comment) => {
@@ -188,13 +204,6 @@ export const FileList = memo(function FileList({
     return counts;
   }, [comments]);
 
-  const fileIndexMap = useMemo(() => {
-    const indices = new Map<string, number>();
-    files.forEach((file, index) => {
-      indices.set(file.path, index);
-    });
-    return indices;
-  }, [files]);
   const diffTotals = useMemo(
     () =>
       files.reduce(
@@ -399,19 +408,25 @@ export const FileList = memo(function FileList({
       const file = node.file;
       const commentCount = commentCountMap.get(file.path) ?? 0;
       const isReviewed = reviewedFiles.has(file.path);
-      const fileIndex = fileIndexMap.get(file.path) ?? -1;
-      const isSelected = selectedFileIndex !== null && selectedFileIndex === fileIndex;
+      const isActive = file.path === activeFilePath;
 
       return (
         <div
           key={`file:${file.path}`}
           className={`flex items-center gap-2 px-4 py-2 hover:bg-github-bg-tertiary cursor-pointer transition-colors ${
             isReviewed ? 'opacity-70' : ''
-          } ${isSelected ? 'bg-github-bg-tertiary' : ''}`}
+          } ${isActive ? 'bg-github-bg-tertiary' : ''}`}
+          aria-current={isActive ? 'true' : undefined}
           data-file-row="true"
           data-tree-row="true"
           data-depth={depth}
-          style={{ paddingLeft: getTreeRowPaddingLeft(depth) }}
+          style={{
+            paddingLeft: getTreeRowPaddingLeft(depth),
+            // Keep revealed rows clear of the sticky headers of their ancestor directories
+            scrollMarginTop: shouldUseStickyDirectoryHeaders
+              ? `calc(${depth} * var(--dir-row-height))`
+              : undefined,
+          }}
           onClick={() => {
             onScrollToFile(file.path);
             onFileSelected?.();

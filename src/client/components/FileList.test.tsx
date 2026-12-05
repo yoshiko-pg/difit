@@ -40,7 +40,7 @@ describe('FileList', () => {
         reviewedFiles={new Set()}
         onToggleReviewed={vi.fn()}
         onToggleFolderReviewed={vi.fn()}
-        selectedFileIndex={null}
+        activeFilePath={null}
       />,
     );
 
@@ -62,7 +62,7 @@ describe('FileList', () => {
       comments: [],
       onToggleReviewed: vi.fn(),
       onToggleFolderReviewed: vi.fn(),
-      selectedFileIndex: null,
+      activeFilePath: null,
     };
     const { rerender } = render(
       <FileList {...props} reviewedFiles={new Set(['README.md', 'src/cli/index.ts'])} />,
@@ -104,7 +104,7 @@ describe('FileList', () => {
         reviewedFiles={new Set()}
         onToggleReviewed={vi.fn()}
         onToggleFolderReviewed={onToggleFolderReviewed}
-        selectedFileIndex={null}
+        activeFilePath={null}
       />,
     );
 
@@ -129,7 +129,7 @@ describe('FileList', () => {
         reviewedFiles={new Set()}
         onToggleReviewed={vi.fn()}
         onToggleFolderReviewed={vi.fn()}
-        selectedFileIndex={null}
+        activeFilePath={null}
       />,
     );
 
@@ -155,7 +155,7 @@ describe('FileList', () => {
         reviewedFiles={new Set(['src/cli/index.ts', 'src/client/App.tsx'])}
         onToggleReviewed={vi.fn()}
         onToggleFolderReviewed={onToggleFolderReviewed}
-        selectedFileIndex={null}
+        activeFilePath={null}
       />,
     );
 
@@ -164,5 +164,38 @@ describe('FileList', () => {
 
     fireEvent.click(checkbox);
     expect(onToggleFolderReviewed).toHaveBeenCalledWith('src', false);
+  });
+
+  describe('active file', () => {
+    const props = {
+      files: [createFile('src/cli/index.ts'), createFile('src/client/App.tsx')],
+      onScrollToFile: vi.fn(),
+      comments: [],
+      reviewedFiles: new Set<string>(),
+      onToggleReviewed: vi.fn(),
+      onToggleFolderReviewed: vi.fn(),
+    };
+
+    it('marks the active file row as current', () => {
+      const { rerender } = render(<FileList {...props} activeFilePath="src/cli/index.ts" />);
+      expect(getTreeRow('src/cli/index.ts')).toHaveAttribute('aria-current', 'true');
+      expect(getTreeRow('src/client/App.tsx')).not.toHaveAttribute('aria-current');
+
+      rerender(<FileList {...props} activeFilePath="src/client/App.tsx" />);
+      expect(getTreeRow('src/cli/index.ts')).not.toHaveAttribute('aria-current');
+      expect(getTreeRow('src/client/App.tsx')).toHaveAttribute('aria-current', 'true');
+    });
+
+    it('scrolls the active file row into view when the active file changes', () => {
+      const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView');
+      const { rerender } = render(<FileList {...props} activeFilePath={null} />);
+      expect(scrollIntoView).not.toHaveBeenCalled();
+
+      rerender(<FileList {...props} activeFilePath="src/client/App.tsx" />);
+      expect(scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+      expect(scrollIntoView.mock.contexts[0]).toBe(getTreeRow('src/client/App.tsx'));
+      scrollIntoView.mockRestore();
+    });
   });
 });
