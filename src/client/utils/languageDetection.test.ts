@@ -10,22 +10,27 @@ describe('languageDetection', () => {
       expect(isWholeFileHighlightExtension('pages/index.astro')).toBe(true);
     });
 
+    it('returns true for recognized source code languages', () => {
+      expect(isWholeFileHighlightExtension('src/Main.java')).toBe(true);
+      expect(isWholeFileHighlightExtension('src/app.ts')).toBe(true);
+      expect(isWholeFileHighlightExtension('src/app.tsx')).toBe(true);
+      expect(isWholeFileHighlightExtension('main.js')).toBe(true);
+      expect(isWholeFileHighlightExtension('index.html')).toBe(true);
+      expect(isWholeFileHighlightExtension('styles.css')).toBe(true);
+      expect(isWholeFileHighlightExtension('README.md')).toBe(true);
+      expect(isWholeFileHighlightExtension('Dockerfile')).toBe(true);
+    });
+
     it('is case-insensitive', () => {
       expect(isWholeFileHighlightExtension('Component.VUE')).toBe(true);
       expect(isWholeFileHighlightExtension('Component.SVELTE')).toBe(true);
+      expect(isWholeFileHighlightExtension('Service.JAVA')).toBe(true);
     });
 
-    it('returns false for other extensions', () => {
-      expect(isWholeFileHighlightExtension('src/app.ts')).toBe(false);
-      expect(isWholeFileHighlightExtension('src/app.tsx')).toBe(false);
-      expect(isWholeFileHighlightExtension('main.js')).toBe(false);
-      expect(isWholeFileHighlightExtension('index.html')).toBe(false);
-      expect(isWholeFileHighlightExtension('styles.css')).toBe(false);
-      expect(isWholeFileHighlightExtension('README.md')).toBe(false);
-    });
-
-    it('returns false when there is no extension', () => {
-      expect(isWholeFileHighlightExtension('Dockerfile')).toBe(false);
+    it('returns false for plain text or unknown extensions', () => {
+      expect(isWholeFileHighlightExtension('notes.txt')).toBe(false);
+      expect(isWholeFileHighlightExtension('archive.unknownext')).toBe(false);
+      expect(isWholeFileHighlightExtension('LICENSE')).toBe(false);
       expect(isWholeFileHighlightExtension('')).toBe(false);
     });
   });
