@@ -166,17 +166,20 @@ export function getPrismLanguageFromFilename(filename: string): string {
   );
 }
 
-// Extensions for component-style formats that embed multiple languages
-// (e.g. Vue/Svelte/Astro SFCs). These are
-// highlighted by tokenizing the whole file so embedded blocks render correctly.
-const WHOLE_FILE_HIGHLIGHT_EXTENSIONS = new Set(['vue', 'svelte', 'astro']);
+// Additional component-style extensions that are not in PRISM_EXTENSION_LANGUAGE_MAP
+// but still benefit from whole-file tokenization when supported.
+const EXTRA_WHOLE_FILE_HIGHLIGHT_EXTENSIONS = new Set(['astro']);
 
 /**
- * Whether a file is eligible for whole-file syntax highlighting based on its
- * extension. The line-count limit is enforced separately once the file content
- * is available (see useFileLevelTokens).
+ * Whether a file is eligible for whole-file syntax highlighting.
+ * Tokenizing the full file preserves multi-line state (block comments, doc comments,
+ * template literals, and embedded SFC blocks) across diff lines. The line-count
+ * limit is enforced separately once the file content is available (see useFileLevelTokens).
  */
 export function isWholeFileHighlightExtension(filePath: string): boolean {
+  if (getPrismLanguageFromFilename(filePath) !== 'text') {
+    return true;
+  }
   const ext = getFileExtension(filePath);
-  return ext != null && WHOLE_FILE_HIGHLIGHT_EXTENSIONS.has(ext);
+  return ext != null && EXTRA_WHOLE_FILE_HIGHLIGHT_EXTENSIONS.has(ext);
 }

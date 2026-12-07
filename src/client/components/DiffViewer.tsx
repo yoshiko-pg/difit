@@ -216,14 +216,14 @@ export const DiffViewer = memo(function DiffViewer({
   const viewer = getViewerForFile(file);
   const hasBlobContent = baseCommitish !== 'stdin' && targetCommitish !== 'stdin';
   const canExpandHiddenLines = hasBlobContent && (viewer.canExpandHiddenLines?.(file) ?? false);
-  // Tokenize the whole file so embedded blocks (e.g. <script>/<style>) are
-  // highlighted by their own language instead of line-by-line, which can't see
-  // the surrounding context.
-  const wholeFileHighlight = viewer.id === 'default' && isWholeFileHighlightExtension(file.path);
+  // Tokenize the whole file so multi-line constructs (block comments, template
+  // literals, embedded SFC blocks) keep their grammar state across diff lines.
+  const wholeFileHighlight =
+    viewer.id === 'default' && hasBlobContent && isWholeFileHighlightExtension(file.path);
 
-  // Observe visibility for lazy prefetch
+  // Observe visibility for lazy prefetch and whole-file tokenization
   useEffect(() => {
-    if (!canExpandHiddenLines) return;
+    if (!canExpandHiddenLines && !wholeFileHighlight) return;
     const el = containerRef.current;
     if (!el) return;
     const observer = new IntersectionObserver(
@@ -234,7 +234,7 @@ export const DiffViewer = memo(function DiffViewer({
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [canExpandHiddenLines]);
+  }, [canExpandHiddenLines, wholeFileHighlight]);
 
   // Pre-fetch line counts (lightweight) only for visible, non-collapsed files that can expand
   useEffect(() => {
@@ -326,7 +326,7 @@ export const DiffViewer = memo(function DiffViewer({
 
   const fileLevelTokens = useFileLevelTokens({
     file,
-    enabled: wholeFileHighlight,
+    enabled: wholeFileHighlight && !isCollapsed && isVisible,
     baseCommitish,
     targetCommitish,
     reloadKey: diffVersion,

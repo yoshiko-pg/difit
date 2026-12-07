@@ -284,4 +284,51 @@ describe('useFileLevelTokens', () => {
     });
     expect(deletedResult.current.getNewTokens).toBeNull();
   });
+
+  it('tokenizes multi-line Java doc comments across every line when enabled transitions false to true', async () => {
+    const javaContent = [
+      '/**',
+      ' * Returns a greeting using "hello-" + name.',
+      ' * A second invocation returns a new greeting.',
+      ' */',
+      'public class Example {}',
+    ].join('\n');
+    const javaFile: DiffFile = {
+      path: 'src/Example.java',
+      status: 'added',
+      additions: 5,
+      deletions: 0,
+      chunks: [],
+    };
+    mockBlobFetch({ '.': javaContent });
+
+    const { result, rerender } = renderHook(
+      ({ enabled }) =>
+        useFileLevelTokens({
+          file: javaFile,
+          enabled,
+          baseCommitish: 'master',
+          targetCommitish: '.',
+        }),
+      { initialProps: { enabled: false } },
+    );
+
+    expect(global.fetch).not.toHaveBeenCalled();
+    expect(result.current.getNewTokens).toBeNull();
+
+    rerender({ enabled: true });
+
+    await waitFor(() => {
+      expect(result.current.getNewTokens).not.toBeNull();
+    });
+
+    for (const lineNumber of [1, 2, 3, 4]) {
+      const tokens = result.current.getNewTokens?.(lineNumber) ?? [];
+      expect(tokens.some((t) => t.types.includes('comment'))).toBe(true);
+      expect(tokens.some((t) => t.types.includes('keyword'))).toBe(false);
+      expect(tokens.some((t) => t.types.includes('string'))).toBe(false);
+    }
+    const tokensL5 = result.current.getNewTokens?.(5) ?? [];
+    expect(tokensL5.some((t) => t.types.includes('keyword') && t.content === 'public')).toBe(true);
+  });
 });

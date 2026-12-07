@@ -63,9 +63,7 @@ export function useFileLevelTokens({
 
   const [oldContent, setOldContent] = useState<string | null>(null);
   const [newContent, setNewContent] = useState<string | null>(null);
-  const [grammarReady, setGrammarReady] = useState<boolean>(
-    () => !enabled || !!Prism.languages[language],
-  );
+  const [grammarReady, setGrammarReady] = useState<boolean>(() => !!Prism.languages[language]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -73,6 +71,7 @@ export function useFileLevelTokens({
       setGrammarReady(true);
       return;
     }
+    setGrammarReady(false);
     let cancelled = false;
     loadPrismLanguage(language)
       .then(() => {
