@@ -37,10 +37,10 @@ import { WordHighlightProvider } from './contexts/WordHighlightContext';
 import { useAppearanceSettings } from './hooks/useAppearanceSettings';
 import { useDiffComments } from './hooks/useDiffComments';
 import { useExpandedLines, type MergedChunk } from './hooks/useExpandedLines';
+import { useFileBeingRead } from './hooks/useFileBeingRead';
 import { useFileWatch } from './hooks/useFileWatch';
 import { useKeyboardNavigation } from './hooks/useKeyboardNavigation';
 import { useLazyDiffRendering } from './hooks/useLazyDiffRendering';
-import { useTopVisibleFile } from './hooks/useTopVisibleFile';
 import { useViewedFiles } from './hooks/useViewedFiles';
 import { useViewport } from './hooks/useViewport';
 import { fetchClientSettings, saveClientSettings } from './services/userSettings';
@@ -617,9 +617,9 @@ function App() {
 
   // The file the user is on, highlighted in the file tree. An active keyboard
   // cursor takes priority over the scroll position, as it does for `v` on hover.
-  const topVisibleFilePath = useTopVisibleFile(diffScrollContainerRef, diffData?.files);
+  const fileBeingRead = useFileBeingRead(diffScrollContainerRef, diffData?.files, collapsedFiles);
   const cursorFilePath = cursor ? diffData?.files[cursor.fileIndex]?.path : undefined;
-  const activeFilePath = cursorFilePath ?? topVisibleFilePath;
+  const activeFilePath = cursorFilePath ?? fileBeingRead;
 
   // Viewed button in the diff header: silently remember the toggled file as
   // the navigation position, so keyboard navigation resumes from it without
