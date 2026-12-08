@@ -228,7 +228,7 @@ describe('FileList', () => {
 
       rerender(<FileList {...props} activeFilePath="src/client/App.tsx" />);
       expect(scrollIntoView).toHaveBeenCalledTimes(1);
-      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
       expect(scrollIntoView.mock.contexts[0]).toBe(getTreeRow('src/client/App.tsx'));
       scrollIntoView.mockRestore();
     });

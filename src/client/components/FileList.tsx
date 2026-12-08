@@ -182,7 +182,7 @@ export const FileList = memo(function FileList({
     '--dir-row-height': 'calc(var(--spacing, 0.25rem) * 9)',
   } as CSSProperties;
   // Sticky directory headers stack one per ancestor directory: a header pins
-  // below that stack, and a row scrolled into view must land below it too
+  // below that stack, and a row scrolled into view centers in the space below it
   const getStickyHeadersHeight = (depth: number) =>
     shouldUseStickyDirectoryHeaders ? `calc(${depth} * var(--dir-row-height))` : undefined;
 
@@ -285,13 +285,14 @@ export const FileList = memo(function FileList({
     ? allPaths.find((path) => !expandedDirs.has(path) && activeFilePath.startsWith(`${path}/`))
     : undefined;
 
-  // Follow the active file: bring the row standing for it into view whenever
-  // that row changes, as the diff scrolls or as directories open and close on it
+  // Follow the active file: center the row standing for it whenever that row
+  // changes, as the diff scrolls or as directories open and close on it, so the
+  // files ahead stay in view as well as the ones behind
   useEffect(() => {
     if (!activeFilePath) return;
     scrollContainerRef.current
       ?.querySelector('[aria-current="true"]')
-      ?.scrollIntoView({ block: 'nearest' });
+      ?.scrollIntoView({ block: 'center' });
   }, [activeFilePath, hidingDirectoryPath]);
 
   const toggleAllDirectories = () => {
