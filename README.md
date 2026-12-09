@@ -266,6 +266,7 @@ return {
 - Closing the pane also ends the review and frees its port at once. Rex would otherwise keep a pane closed from its UI running for about a minute so the close can be undone, so undoing the close brings back a pane whose review has ended.
 - With the plugin installed, Cmd+C, Cmd+X, Cmd+A, Cmd+Z, Shift+Cmd+Z and Cmd+=, Cmd+-, Cmd+0 act on the page while a difit pane is focused, and do what Rex does everywhere else. Cmd+V pastes as usual.
 - Without the plugin, or with `passthrough = false`, use Option instead of Cmd for those keys.
+- The zoom you set with Cmd+= and Cmd+- carries over to every later pane. It's kept as a multiple of the size that fits the terminal's font, as `rexZoom` in `~/.difit/config.json`, so it follows a change of terminal font size. Cmd+0 goes back to the fitted size.
 
 ### Fallbacks
 

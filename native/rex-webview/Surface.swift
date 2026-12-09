@@ -21,13 +21,27 @@ struct Config {
     /// Keeps WebKit's occlusion detection on (`DIFIT_REX_OCCLUSION=on`), an escape hatch in case
     /// the private switch that turns it off misbehaves on some macOS release.
     let occlusion: Bool
+    /// The zoom the person set in earlier panes (`DIFIT_REX_USER_ZOOM`); 1 when unset or out of
+    /// range. The terminal side stores it rather than the helper, so a run of the smoke test,
+    /// which presses the zoom chords, leaves the person's saved zoom alone.
+    let userZoom: CGFloat
 
     static func load() -> Config? {
         let env = ProcessInfo.processInfo.environment
         guard let raw = env["DIFIT_REX_URL"], let url = URL(string: raw), url.scheme != nil else { return nil }
         let dark: Bool? = env["DIFIT_REX_DARK"].map { $0 == "1" }
-        return Config(url: url, dark: dark, occlusion: env["DIFIT_REX_OCCLUSION"] == "on")
+        var userZoom: CGFloat = 1
+        if let saved = env["DIFIT_REX_USER_ZOOM"].flatMap(Double.init), saved.isFinite,
+           saved >= minUserZoom, saved <= maxUserZoom {
+            userZoom = CGFloat(saved)
+        }
+        return Config(url: url, dark: dark, occlusion: env["DIFIT_REX_OCCLUSION"] == "on", userZoom: userZoom)
     }
+
+    /// Page zoom and the fitted zoom both stay within 0.5-3, so the person's zoom can't usefully
+    /// leave this range.
+    static let minUserZoom = 1.0 / 6
+    static let maxUserZoom = 6.0
 }
 
 /// Turns WebKit snapshots into RGB888 frames at the pane's pixel size, dropping repeats.
@@ -161,6 +175,9 @@ final class Surface: NSObject {
         window.contentView = container
         if !config.occlusion { disableOcclusionDetection() }
         place()
+        // With `--fit width` no `zoom` op ever comes, so the saved zoom is applied here.
+        userZoom = config.userZoom
+        applyZoom()
     }
 
     /// An off-screen window counts as occluded, and WebKit then throttles the page. The switch
@@ -255,6 +272,12 @@ final class Surface: NSObject {
     func applyZoom() {
         web.pageZoom = min(3, max(0.5, fitZoom * userZoom))
         Log.line("page zoom \(web.pageZoom) (fit \(fitZoom), user \(userZoom))")
+    }
+
+    /// Tells the terminal side, which keeps the person's zoom for the next pane.
+    func userZoomChanged() {
+        applyZoom()
+        Output.event("user_zoom", ["factor": Double(userZoom)])
     }
 
     /// Measures a long run of digits in the diff table's font: one glyph's width would be rounded.

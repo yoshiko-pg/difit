@@ -229,15 +229,15 @@ extension Surface {
     /// "Actual Size" means the size that fits the text to the terminal.
     @objc func zoomIn(_ sender: Any?) {
         userZoom = min(3 / fitZoom, userZoom * 1.1)
-        applyZoom()
+        userZoomChanged()
     }
     @objc func zoomOut(_ sender: Any?) {
         userZoom = max(0.5 / fitZoom, userZoom / 1.1)
-        applyZoom()
+        userZoomChanged()
     }
     @objc func resetZoom(_ sender: Any?) {
         userZoom = 1
-        applyZoom()
+        userZoomChanged()
     }
 
     /// `insertText` drives React-controlled fields and keeps paste in order with the keys around

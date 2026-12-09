@@ -36,11 +36,11 @@ const check = (name, ok, detail = '') => {
 };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function startHelper(url) {
+function startHelper(url, env = {}) {
   const logPath = path.join(os.tmpdir(), `difit-rex-smoke-${process.pid}.log`);
   const child = spawn(helperPath, [], {
     stdio: ['pipe', 'pipe', 'inherit'],
-    env: { ...process.env, DIFIT_REX_URL: url, DIFIT_REX_LOG: logPath },
+    env: { ...process.env, DIFIT_REX_URL: url, DIFIT_REX_LOG: logPath, ...env },
   });
   const events = [];
   const frames = [];
@@ -400,10 +400,16 @@ async function fixtureSession() {
     JSON.stringify(zoomed),
   );
   // Cmd+= multiplies the fitted zoom; Cmd+0 returns to it, not to 1.
-  helper.send({ op: 'key', key: '', text: '=', mods: ['cmd'] });
   mark = helper.events.length;
+  helper.send({ op: 'key', key: '', text: '=', mods: ['cmd'] });
   helper.send({ op: 'measure' });
   const userZoomed = await helper.event('metrics', mark);
+  const reported = helper.events.slice(mark).find((e) => e.event === 'user_zoom');
+  check(
+    'a zoom chord reports the zoom to keep',
+    reported && Math.abs(reported.factor - 1.1) < 1e-6,
+    JSON.stringify(reported),
+  );
   helper.send({ op: 'key', key: '', text: '0', mods: ['cmd'] });
   mark = helper.events.length;
   helper.send({ op: 'measure' });
@@ -414,6 +420,24 @@ async function fixtureSession() {
     JSON.stringify({ user: userZoomed?.zoom, reset: reset?.zoom }),
   );
   helper.send({ op: 'zoom', factor: 1 });
+
+  // A zoom kept from an earlier pane applies before any `zoom` op, as with --fit width.
+  // Its own log: a helper truncates its log on start, and checks below read the first one's.
+  const kept = startHelper(`http://127.0.0.1:${port}/`, {
+    DIFIT_REX_USER_ZOOM: '0.8',
+    DIFIT_REX_LOG: `${helper.logPath}.kept`,
+  });
+  kept.send({ op: 'resize', width: WIDTH, height: HEIGHT, scale: SCALE });
+  await kept.event('loaded', 0, 15000);
+  kept.send({ op: 'measure' });
+  const keptMetrics = await kept.event('metrics');
+  check(
+    'a kept zoom applies at start',
+    keptMetrics && Math.abs(keptMetrics.zoom - 0.8) < 1e-6,
+    JSON.stringify(keptMetrics),
+  );
+  kept.send({ op: 'close' });
+  await Promise.race([kept.exited, sleep(3000)]);
 
   // Links and scripts that leave difit's origin: none may open anything or move the page.
   // WebKit refuses the file: link itself, so it never reaches the helper and logs nothing.

@@ -53,6 +53,7 @@ import {
   type ExitReason,
 } from './terminal.js';
 import { gitNames, paneTitle, titleSequence } from './title.js';
+import { createUserZoomSaver, loadUserZoom } from './user-zoom.js';
 
 export interface RexPaneOptions {
   commitish: string;
@@ -266,6 +267,9 @@ class PaneSession {
   private state: 'probing' | 'running' | 'quitting' | 'browser' = 'probing';
   private closed: (() => void) | null = null;
   private stopCloseWatch: (() => void) | null = null;
+  /** The zoom the person set in an earlier pane, handed to the helper at start. */
+  private userZoom: number | null = null;
+  private readonly saveUserZoom = createUserZoomSaver();
   private stats = { frames: 0, dropped: 0, uploaded: 0, reused: 0 };
   private startedAt = 0;
   /** The diff font's advance in CSS pixels, from the helper's last `metrics`. */
@@ -335,6 +339,7 @@ class PaneSession {
     this.capture.note(`server on ${url}`);
     writeReadyFile(this.options.readyFile, this.server);
     this.watchClose();
+    this.userZoom = await loadUserZoom();
 
     process.title = 'difit';
     const cwd = this.serverOptions.repoPath ?? process.cwd();
@@ -465,6 +470,8 @@ class PaneSession {
     // The helper truncates its log on start, so it gets a file of its own.
     if (this.logFile) env.DIFIT_REX_LOG = `${this.logFile}.helper`;
     else delete env.DIFIT_REX_LOG;
+    if (this.userZoom !== null) env.DIFIT_REX_USER_ZOOM = String(this.userZoom);
+    else delete env.DIFIT_REX_USER_ZOOM;
     const child = spawn(this.helperPath, [], { env, stdio: ['pipe', 'pipe', 'pipe'] });
     this.child = child;
     child.stdin.on('error', () => {});
@@ -534,6 +541,12 @@ class PaneSession {
       case 'clipboard':
         // OSC 52 puts the copy on the clipboard of the machine Rex runs on, also over ssh.
         this.write(`\x1b]52;c;${Buffer.from(event.text, 'utf8').toString('base64')}\x1b\\`);
+        return;
+      case 'user_zoom':
+        this.capture.note(`user zoom ${event.factor.toFixed(4)}`);
+        void this.saveUserZoom(event.factor).then((saved) => {
+          if (!saved) this.capture.note('could not save the user zoom');
+        });
         return;
       case 'failed':
         this.fail(event.message);

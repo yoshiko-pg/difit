@@ -8,6 +8,8 @@
 //   line height in CSS pixels, and the page zoom in effect when measured.
 // - op `zoom {factor}`: the page zoom that fits the text to the pane, clamped to 0.5-3. The
 //   helper multiplies it by the zoom the person set with the zoom chords; Cmd+0 resets theirs.
+// - event `user_zoom {factor}`: the person changed their zoom with the zoom chords. The pane
+//   stores it and passes it to the next helper as `DIFIT_REX_USER_ZOOM`.
 
 export const HELPER_PROTOCOL = 1;
 
@@ -53,6 +55,7 @@ export type HelperEvent =
       /** `diff` when measured on difit's diff table, `probe` on a stand-in with its classes. */
       source: string;
     }
+  | { event: 'user_zoom'; factor: number }
   | { event: 'failed'; message: string }
   | { event: 'closed' }
   | { event: 'unknown'; raw: string };
@@ -199,6 +202,10 @@ export function parseEvent(raw: string): HelperEvent {
         zoom,
         source: str('source') ?? '',
       };
+    }
+    case 'user_zoom': {
+      const factor = num('factor');
+      return factor === null ? { event: 'unknown', raw } : { event, factor };
     }
     case 'failed':
       return { event, message: str('message') ?? 'unknown failure' };

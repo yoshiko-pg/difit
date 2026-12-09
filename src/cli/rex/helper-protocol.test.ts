@@ -105,6 +105,14 @@ describe('parseEvent', () => {
     expect(parseEvent('{"event":"metrics","lineHeight":17.5,"zoom":1}').event).toBe('unknown');
   });
 
+  it("parses the person's zoom", () => {
+    expect(parseEvent('{"event":"user_zoom","factor":0.9}')).toEqual({
+      event: 'user_zoom',
+      factor: 0.9,
+    });
+    expect(parseEvent('{"event":"user_zoom"}').event).toBe('unknown');
+  });
+
   it('reports malformed and unknown events as unknown', () => {
     expect(parseEvent('not json').event).toBe('unknown');
     expect(parseEvent('{"event":"dialog","id":"x","kind":"confirm"}').event).toBe('unknown');

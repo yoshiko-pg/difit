@@ -10,6 +10,7 @@ All notable changes to this project will be documented in this file.
 - Add `difit rex install` / `uninstall` to put difit's review actions in Rex's command palette, and a Rex plugin at `lua/difit` for the Amber plugin manager
 - Add `difit rex open [--wait]` so an agent running in a Rex pane can open the review beside itself and read the comments when the pane closes
 - Add `difit rex doctor` to check whether the pane can draw in the current terminal
+- Keep the zoom set with the zoom keys in a Rex pane for every later pane, relative to the terminal's font size
 
 ### Fixed
 
