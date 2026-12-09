@@ -1,25 +1,15 @@
 #!/usr/bin/env node
 
 import { Command } from 'commander';
-import { simpleGit, type SimpleGit } from 'simple-git';
 
 import pkg from '../../package.json' with { type: 'json' };
 import { startServer } from '../server/server.js';
-import { type CommentImport, type DiffSelection } from '../types/diff.js';
-import { createDiffSelection } from '../utils/diffSelection.js';
-import { DiffMode } from '../types/watch.js';
+import { type CommentImport } from '../types/diff.js';
 
-import {
-  shouldReadStdin,
-  findUntrackedFiles,
-  markFilesIntentToAdd,
-  promptUser,
-  parseCommentOptions,
-  validateDiffArguments,
-  getGitRoot,
-  readStdin,
-} from './utils.js';
+import { shouldReadStdin, parseCommentOptions, readStdin } from './utils.js';
 import { createCommentCommand } from './comment.js';
+import { createRexCommand } from './rex/index.js';
+import { prepareReview, ReviewRequestError, type PreparedReview } from './review-target.js';
 import { getPrPatch, getPrCommentImports } from './github.js';
 import {
   BACKGROUND_CHILD_ENV,
@@ -27,56 +17,6 @@ import {
   ignoreStdioErrorsForBackgroundDaemon,
   startBackgroundProcess,
 } from './background.js';
-
-type SpecialArg = 'working' | 'staged' | '.';
-
-function isSpecialArg(arg: string): arg is SpecialArg {
-  return arg === 'working' || arg === 'staged' || arg === '.';
-}
-
-function resolveDiffSelection(
-  commitish: string,
-  compareWith?: string,
-  mergeBase?: boolean,
-): DiffSelection {
-  let baseCommitish: string;
-
-  if (compareWith) {
-    baseCommitish = compareWith;
-  } else if (commitish === 'working') {
-    baseCommitish = 'staged';
-  } else if (isSpecialArg(commitish)) {
-    baseCommitish = 'HEAD';
-  } else {
-    baseCommitish = commitish + '^';
-  }
-
-  return createDiffSelection(baseCommitish, commitish, mergeBase ? 'merge-base' : undefined);
-}
-
-function determineDiffMode(selection: DiffSelection, compareWith?: string): DiffMode {
-  const { targetCommitish } = selection;
-
-  // If comparing specific commits/branches (not involving HEAD), no watching needed
-  // Exception: allow watching when targetCommitish is '.' even with compareWith
-  if (compareWith && targetCommitish !== 'HEAD' && targetCommitish !== '.') {
-    return DiffMode.SPECIFIC;
-  }
-
-  if (targetCommitish === 'working') {
-    return DiffMode.WORKING;
-  }
-
-  if (targetCommitish === 'staged') {
-    return DiffMode.STAGED;
-  }
-
-  if (targetCommitish === '.') {
-    return DiffMode.DOT;
-  }
-  // Default mode: HEAD^ vs HEAD or HEAD vs other commits (watch for HEAD changes)
-  return DiffMode.DEFAULT;
-}
 
 interface CliOptions {
   port?: number;
@@ -100,6 +40,7 @@ program
   .version(pkg.version, '-v, --version', 'output the version number')
   .enablePositionalOptions()
   .addCommand(createCommentCommand())
+  .addCommand(createRexCommand())
   .argument(
     '[commit-ish]',
     'Git commit, tag, branch, HEAD~n reference, or "working"/"staged"/"."',
@@ -254,50 +195,32 @@ program
         return;
       }
 
-      // Detect git root
-      let repoPath: string | undefined;
+      let prepared: PreparedReview;
       try {
-        repoPath = getGitRoot();
-      } catch {
-        // If not in a git repository, fall back to process.cwd()
-        repoPath = undefined;
-      }
-
-      const selection = resolveDiffSelection(commitish, compareWith, options.mergeBase);
-
-      if (options.mergeBase && isSpecialArg(selection.baseCommitish)) {
-        console.error(
-          `Error: --merge-base requires a commit-ish base, but resolved base was "${selection.baseCommitish}"`,
-        );
+        prepared = await prepareReview({
+          commitish,
+          ...(compareWith ? { compareWith } : {}),
+          ...(options.mergeBase ? { mergeBase: true } : {}),
+          ...(options.context !== undefined ? { context: options.context } : {}),
+          comment: options.comment,
+          ...(options.includeUntracked ? { includeUntracked: true } : {}),
+          // A detached background child has nobody to answer the untracked-files question.
+          askAboutUntracked: !isBackgroundChild,
+        });
+      } catch (error) {
+        if (!(error instanceof ReviewRequestError)) throw error;
+        console.error(`Error: ${error.message}`);
         process.exit(1);
       }
-
-      if (selection.targetCommitish === 'working' || selection.targetCommitish === '.') {
-        const git = simpleGit(repoPath);
-        if (isBackgroundChild && !options.includeUntracked) {
-          // Skip interactive prompts in detached background mode.
-        } else {
-          await handleUntrackedFiles(git, options.includeUntracked);
-        }
-      }
-
-      const validation = validateDiffArguments(selection.targetCommitish, compareWith);
-      if (!validation.valid) {
-        console.error(`Error: ${validation.error}`);
-        process.exit(1);
-      }
+      const { selection } = prepared.serverOptions;
 
       const { url, port, isEmpty } = await startServer({
-        selection,
+        ...prepared.serverOptions,
         preferredPort: options.port,
         host: options.host,
         openBrowser: options.open,
         clearComments: options.clean,
         keepAlive: options.keepAlive,
-        contextLines: options.context,
-        diffMode: determineDiffMode(selection, compareWith),
-        repoPath,
-        ...(commentImports.length > 0 ? { commentImports } : {}),
       });
 
       if (backgroundMode) {
@@ -309,7 +232,7 @@ program
       }
 
       console.log(`\n🚀 difit server started on ${url}`);
-      console.log(`📋 Reviewing: ${selection.targetCommitish}`);
+      console.log(`📋 Reviewing: ${selection?.targetCommitish ?? commitish}`);
 
       if (options.keepAlive) {
         console.log('🔒 Keep-alive mode: server will stay running after browser disconnects');
@@ -355,32 +278,3 @@ program
   });
 
 void program.parseAsync();
-
-async function handleUntrackedFiles(git: SimpleGit, addAutomatically?: boolean): Promise<void> {
-  const files = await findUntrackedFiles(git);
-  if (files.length === 0) {
-    return;
-  }
-
-  const shouldAdd = addAutomatically || (await promptUserToIncludeUntracked(files));
-
-  if (shouldAdd) {
-    await markFilesIntentToAdd(git, files);
-    console.log('✅ Files added with --intent-to-add');
-    const filesAsArgs = files.join(' ');
-    console.log(`   💡 To undo this, run \`git reset -- ${filesAsArgs}\``);
-  } else {
-    console.log('i Untracked files will not be shown in diff');
-  }
-}
-
-async function promptUserToIncludeUntracked(files: string[]): Promise<boolean> {
-  console.log(`\n📝 Found ${files.length} untracked file(s):`);
-  for (const file of files) {
-    console.log(`    - ${file}`);
-  }
-
-  return await promptUser(
-    '\n❓ Would you like to include these untracked files in the diff review? (Y/n): ',
-  );
-}

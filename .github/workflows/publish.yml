@@ -13,9 +13,35 @@ jobs:
   ci:
     uses: ./.github/workflows/ci.yml
 
+  rex-helper:
+    name: Build Rex helper
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: '24'
+
+      - name: Build universal helper
+        run: node scripts/build-rex-helper.mjs
+        env:
+          DIFIT_REQUIRE_REX_HELPER: '1'
+
+      - name: Upload helper
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rex-helper
+          path: dist/native/difit-rex-webview
+          if-no-files-found: error
+          retention-days: 1
+
   publish:
     name: Publish to npm
-    needs: ci
+    needs: [ci, rex-helper]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -44,6 +70,27 @@ jobs:
 
       - name: Build package
         run: pnpm run build
+
+      # The Linux build skips the helper, so the macOS job's build goes in its place. The
+      # prepublishOnly rebuild that `npm publish` runs leaves dist/native alone.
+      - name: Download Rex helper
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: rex-helper
+          path: dist/native
+
+      # Artifacts don't keep the executable bit.
+      - name: Check Rex helper
+        run: |
+          chmod 755 dist/native/difit-rex-webview
+          description="$(file -b dist/native/difit-rex-webview)"
+          echo "$description"
+          case "$description" in
+            "Mach-O universal binary with 2 architectures"*) ;;
+            *) echo "dist/native/difit-rex-webview is not a universal Mach-O binary" >&2; exit 1 ;;
+          esac
+          grep -q arm64 <<<"$description"
+          grep -q x86_64 <<<"$description"
 
       - name: Publish to npm
         run: npm publish . --access public --registry=https://registry.npmjs.org

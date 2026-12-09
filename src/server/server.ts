@@ -59,6 +59,11 @@ interface ServerOptions {
   diffMode?: DiffMode;
   repoPath?: string;
   contextLines?: number;
+  /**
+   * Runs just before the server exits on its own after the last tab closes, with the formatted
+   * comments ('' when there are none). Must be synchronous: the process exits right after.
+   */
+  onShutdown?: (comments: string) => void;
 }
 
 const GENERATED_STATUS_CACHE_TTL_MS = 60_000;
@@ -960,9 +965,12 @@ export async function startServer(
   // Function to output comments when server shuts down
   function outputFinalComments() {
     const session = getOrCreateCommentSession(currentCommentSelection);
-    if (session.threads.length > 0) {
-      console.log(formatCommentsOutput(session.threads.map(toCommentThread)));
+    const output =
+      session.threads.length > 0 ? formatCommentsOutput(session.threads.map(toCommentThread)) : '';
+    if (output) {
+      console.log(output);
     }
+    options.onShutdown?.(output);
   }
 
   // SSE endpoint for file watching

@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Show the review inside a [Rex](https://www.superlogical.com/rex) terminal pane on macOS with `difit rex pane`, drawn with the Kitty graphics protocol by a bundled WebKit helper; it falls back to the browser elsewhere
+- Add `difit rex install` / `uninstall` to put difit's review actions in Rex's command palette, and a Rex plugin at `lua/difit` for the Amber plugin manager
+- Add `difit rex open [--wait]` so an agent running in a Rex pane can open the review beside itself and read the comments when the pane closes
+- Add `difit rex doctor` to check whether the pane can draw in the current terminal
+- Keep the zoom set with the zoom keys in a Rex pane for every later pane, relative to the terminal's font size
+
+### Fixed
+
+- Keep the mobile file-list drawer closed on start on narrow viewports instead of restoring the desktop sidebar's open state
+
 ## [5.0.12] - 2026-08-29
 
 ### Changed

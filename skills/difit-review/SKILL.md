@@ -46,6 +46,10 @@ The detailed procedure is as follows.
 - **Reuse before launch**
   - Keep at most one live difit server per Git root and review target. If a difit server you started earlier is still running for the same target, do not launch another or reopen its URL; add the new findings to it with `<difit-command> comment add --port <port> '<json>'` (same JSON shape as `--comment`) and let the open page pick them up.
   - If review rounds are expected to repeat, launch with `--keep-alive` or `--background` (a detached keep-alive server that prints JSON connection info such as `{"port":4966,"url":"http://localhost:4966","pid":123}` without auto-opening a browser), then use `comment add` / `comment get --port <port>` for later rounds.
+- **Inside Rex**
+  - When the environment variable `REX_BLOCK` is set, you are running in a pane of the Rex terminal on macOS. Prefer `<difit-command> rex open <target> [compare-with] --comment '<json>' ...` to show the review in a pane beside yours. It takes the same target and `--comment` arguments, prints `{"port":...,"url":...,"pid":...,"isEmpty":...,"block_id":...}` once the server is up, and leaves the pane running.
+  - Read the user's replies with `<difit-command> comment get --port <port>`, or add `--wait` to block until the user closes the pane and get the comments on stdout.
+  - Keep one pane per Git root and target; add later findings to it with `comment add --port <port>`. If `rex open` fails, launch difit as below.
 - **difit launch options**
   - Use `<difit-command> <target> [compare-with]` to specify the target diff.
   - For uncommitted changes use `<difit-command> .`, for working tree changes use `<difit-command> working`, and for staged changes use `<difit-command> staged`.
@@ -60,6 +64,6 @@ The detailed procedure is as follows.
 - **Additional argument for files not yet added to git**
   - For uncommitted changes, if you decide files not yet added to git should also appear in the diff, add `--include-untracked`.
 
-3. Share the difit URL and finish the response.
+3. Share the difit URL (or, inside Rex, say the review is open in the pane beside yours) and finish the response.
    - If there were no comments to attach, explicitly say so.
    - No manual verification of the launched difit page is required.

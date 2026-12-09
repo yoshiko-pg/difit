@@ -1641,6 +1641,30 @@ describe('Server Integration Tests', () => {
       // Without keepAlive, process.exit SHOULD have been called
       expect(process.exit).toHaveBeenCalledWith(0);
     });
+
+    it('hands the comments to onShutdown before exiting on client disconnect', async () => {
+      const onShutdown = vi.fn();
+      const { port, server } = await startServer({
+        selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
+        keepAlive: false,
+        preferredPort: 9082,
+        onShutdown,
+      });
+      servers.push(server);
+
+      const controller = new AbortController();
+      const response = await fetch(`http://localhost:${port}/api/heartbeat`, {
+        signal: controller.signal,
+      }).catch(() => null);
+      await response?.body?.getReader().read();
+      controller.abort();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+
+      expect(onShutdown).toHaveBeenCalledWith('');
+      expect(onShutdown.mock.invocationCallOrder[0]).toBeLessThan(
+        vi.mocked(process.exit).mock.invocationCallOrder[0] ?? 0,
+      );
+    });
   });
 
   describe('Clear Comments functionality', () => {

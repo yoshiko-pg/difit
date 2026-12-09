@@ -80,6 +80,20 @@ Keep at most one live difit server per Git root and review target. When you edit
   - `<difit-command> comment resolve <threadId...> --port <port>` — resolve threads you have addressed.
 - If the review target changes (for example, a different commit range), stop the existing server and start a new one rather than leaving two servers for the same repository.
 
+## Inside Rex
+
+When the environment variable `REX_BLOCK` is set, you are running in a pane of the Rex terminal on macOS. Prefer showing the review in a pane beside yours over a browser tab:
+
+```bash
+<difit-command> rex open <target> [compare-with] [--comment '<json>' ...] [--include-untracked]
+```
+
+- It prints one JSON line once the server is up: `{"port":4966,"url":"http://localhost:4966","pid":123,"isEmpty":false,"block_id":"..."}`. The pane keeps running after the command returns.
+- Read the user's comments with `<difit-command> comment get --port <port>`, and add or resolve comments with `comment add` / `comment resolve` as above.
+- Or add `--wait`: after the JSON line the command blocks until the user closes the pane, then prints the comments to stdout. Treat empty output as "no review comments were provided."
+- The reuse rule applies to panes too: keep one pane per Git root and target, and send new findings to it with `comment add` instead of opening another.
+- If `rex open` fails, fall back to the commands above.
+
 ## Constraints
 
 Can only be used inside a Git-managed directory.
