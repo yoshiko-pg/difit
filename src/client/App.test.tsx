@@ -1060,12 +1060,31 @@ describe('App Component - Mobile sidebar auto-close', () => {
     vi.mocked(useViewport).mockReturnValue({ isMobile: false, isDesktop: true });
   });
 
+  it('starts with the drawer closed even when the desktop sidebar was left open', async () => {
+    window.localStorage.setItem('difit.sidebarOpen', 'true');
+    mockFetch(mockDiffResponse);
+    renderApp();
+
+    const toggleButton = await screen.findByRole('button', { name: /toggle file tree panel/i });
+    expect(toggleButton).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: /close file tree/i })).toBeNull();
+
+    fireEvent.click(toggleButton);
+    expect(toggleButton).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(screen.getByRole('button', { name: /close file tree/i }));
+    expect(toggleButton).toHaveAttribute('aria-expanded', 'false');
+    // Opening and closing the drawer leaves the desktop preference alone.
+    expect(window.localStorage.getItem('difit.sidebarOpen')).toBe('true');
+  });
+
   it('closes the sidebar when a file is selected on mobile', async () => {
     mockFetch(mockDiffResponse);
     renderApp();
 
     // Sidebar toggle button
     const toggleButton = await screen.findByRole('button', { name: /toggle file tree panel/i });
+    expect(toggleButton).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(toggleButton);
     expect(toggleButton).toHaveAttribute('aria-expanded', 'true');
 
     // Wait for file list to render, then click the file row

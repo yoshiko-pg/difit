@@ -196,6 +196,110 @@ Installed skills include:
 
 After code edits or automated review, the agent can start the difit server with the appropriate skill.
 
+## 🖥️ Rex Terminal Pane
+
+On macOS, difit can show the review inside a pane of the [Rex](https://www.superlogical.com/rex) terminal, next to your shell or agent, instead of in a browser tab. It's the same web UI, drawn into the pane with the Kitty graphics protocol.
+
+![difit in a Rex pane beside Claude Code](docs/images/rex-pane.png)
+
+Requirements: macOS 13 or later and Rex. The npm package ships a prebuilt viewer helper; if it's missing, the first pane compiles one from the bundled Swift sources, which needs the Xcode Command Line Tools (`xcode-select --install`).
+
+### Install
+
+```bash
+npm install -g difit
+difit rex install    # adds difit's actions to Rex's command palette and reloads Rex
+```
+
+`difit rex install` copies the plugin to `<rex config dir>/plugins/difit/init.lua` and adds a marked block to Rex's `init.lua` that loads it. It runs `rex config check` and puts the old file back if the check fails. Running it again changes nothing unless the plugin changed; `difit rex uninstall` removes the block and the plugin.
+
+If you use the [Amber](https://github.com/rawnly/amber) plugin manager, add difit to your plugin list instead and run `amber install`. The plugin then starts `difit` from your `PATH`, so install difit globally first.
+
+```lua
+amber.setup({
+  plugins = {
+    { "yoshiko-pg/difit", opts = { keys = { review = "cmd+shift+d" } } },
+  },
+})
+```
+
+### Palette actions
+
+Each action opens the review in a split to the right of the focused pane, for the git repository that pane is in. Closing the pane stops the server.
+
+| Action                     | Reviews                                                                        |
+| -------------------------- | ------------------------------------------------------------------------------ |
+| `difit_review`             | Uncommitted changes when there are any, else `HEAD`; takes `target`, `compare` |
+| `difit_review_uncommitted` | Staged and unstaged changes (`.`)                                              |
+| `difit_review_staged`      | Staged changes                                                                 |
+| `difit_review_working`     | Unstaged changes                                                               |
+| `difit_review_head`        | The last commit                                                                |
+| `difit_review_pr`          | A GitHub pull request; takes `url`                                             |
+
+From a shell: `rex do difit_review target=feature compare=main`.
+
+### Options
+
+With `difit rex install`, put options in `difit.lua` beside Rex's `init.lua`. Reinstalling never touches it. With Amber, pass the same table as `opts`.
+
+```lua
+-- ~/.config/rex/difit.lua
+return {
+  -- Action name without "difit_" -> key.
+  keys = { review = "cmd+shift+d", review_staged = "cmd+shift+s" },
+  -- "text" (default) or "width"; see below.
+  fit = "text",
+  -- "vertical" stacks the panes; "before" puts difit left of or above the focused pane.
+  split = { direction = "horizontal", side = "after" },
+  -- Send Cmd shortcuts to a focused difit pane (default true).
+  passthrough = true,
+  -- The command that starts difit. The installer sets node and the CLI it ran from.
+  bin = { "difit" },
+}
+```
+
+`fit` picks how the page fills the pane. `text` (the default) zooms the page so diff text is the same size as the terminal's text, which may switch difit to its narrow layout in a half-width split. `width` keeps the page at least 1000 CSS pixels wide so the side-by-side layout stays, with smaller text. `difit rex pane --fit width` does the same from the command line.
+
+### Keyboard
+
+- Ctrl+Q (or Ctrl+C) closes the review and prints your comments in the pane. A pane opened from the palette keeps them on screen until you press a key.
+- Closing the pane also ends the review and frees its port at once. Rex would otherwise keep a pane closed from its UI running for about a minute so the close can be undone, so undoing the close brings back a pane whose review has ended.
+- With the plugin installed, Cmd+C, Cmd+X, Cmd+A, Cmd+Z, Shift+Cmd+Z and Cmd+=, Cmd+-, Cmd+0 act on the page while a difit pane is focused, and do what Rex does everywhere else. Cmd+V pastes as usual.
+- Without the plugin, or with `passthrough = false`, use Option instead of Cmd for those keys.
+
+### Fallbacks
+
+`difit rex pane` opens the review in the browser instead, and says why, when it runs on another OS or macOS before 13, inside tmux, in a terminal that doesn't answer a Kitty graphics query, or when no helper can be found or built. `difit rex doctor` runs the same checks and prints a fix for each failure.
+
+### From agents
+
+An agent running in a Rex pane can open the review beside itself with `difit rex open`. It needs no plugin. It prints `{"port":…,"url":…,"pid":…,"isEmpty":…,"block_id":…}` once the server is up; read comments with `difit comment get --port <port>`. With `--wait` it then blocks until the user closes the pane and prints the comments. The bundled skills use it when `REX_BLOCK` is set.
+
+```bash
+difit rex open . --wait
+```
+
+| Command                             | Description                                                                                                      |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `difit rex pane [target] [compare]` | Show the review in this pane. Takes `difit`'s diff and comment flags, plus `--fit text\|width` and `--hold`      |
+| `difit rex open [target] [compare]` | Open `rex pane` in a split beside `$REX_BLOCK`. Adds `--wait`, `--no-focus`, `--split right\|left\|above\|below` |
+| `difit rex install` / `uninstall`   | Add or remove the palette actions. `--no-reload` skips `rex config reload`                                       |
+| `difit rex doctor`                  | Check whether the pane can draw here                                                                             |
+
+### How it works
+
+```mermaid
+flowchart LR
+  A["Palette action or<br/>difit rex open"] --> B["difit rex pane<br/>in a Rex split"]
+  B --> S["difit server"]
+  B <-->|"input / frames"| H["Swift helper<br/>off-screen WKWebView"]
+  H -->|"loads"| S
+  B -->|"Kitty graphics"| P["Rex pane"]
+  P -->|"keys and mouse"| B
+```
+
+`difit rex pane` starts the usual difit server and a small Swift helper that loads the page in an off-screen WebKit view. The helper streams frames back; the pane sends only the rows that changed to the terminal as Kitty graphics images, and passes keys and mouse events back to the page. Links to other sites open in your browser.
+
 ## 🎨 Syntax Highlighting Languages
 
 - **JavaScript/TypeScript**: `.js`, `.jsx`, `.ts`, `.tsx`, `.svelte`
@@ -279,6 +383,7 @@ pnpm run format
 - Node.js ≥ 21.0.0
 - Git repository with commits to review
 - GitHub CLI (`gh`) for `--pr` mode
+- macOS 13 or later and [Rex](https://www.superlogical.com/rex) for the Rex terminal pane
 
 ## 📄 License
 

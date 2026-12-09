@@ -1,5 +1,5 @@
 {
-  "ignoreBinaries": ["gh"],
+  "ignoreBinaries": ["gh", "xcrun"],
   "workspaces": {
     ".": {},
     "packages/vscode": {

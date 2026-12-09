@@ -2,7 +2,7 @@
 
 ## Project Structure & Module Organization
 
-The TypeScript sources live under `src`, split by runtime: `src/cli` handles command parsing and Git integration, `src/server` hosts the Express diff service, `src/client` renders the React web UI, and shared helpers sit in `src/utils` and `src/types`. Unit and integration tests live next to the code they cover as `*.test.ts` or `*.test.tsx`, and fixtures under `docs/` support screenshots and copy decks. Built artifacts land in `dist/` after `pnpm build`; do not edit them manually. Static assets for the UI reside in `public/`, while automation scripts live in `scripts/`.
+The TypeScript sources live under `src`, split by runtime: `src/cli` handles command parsing and Git integration, `src/server` hosts the Express diff service, `src/client` renders the React web UI, and shared helpers sit in `src/utils` and `src/types`. Unit and integration tests live next to the code they cover as `*.test.ts` or `*.test.tsx`, and fixtures under `docs/` support screenshots and copy decks. Built artifacts land in `dist/` after `pnpm build`; do not edit them manually. Static assets for the UI reside in `public/`, while automation scripts live in `scripts/`. The Rex pane (`difit rex`, code in `src/cli/rex`) adds two non-TypeScript parts: `native/rex-webview` is the Swift helper that renders the page off-screen, built into `dist/native/` by `scripts/build-rex-helper.mjs` on macOS only (other platforms skip it), and `lua/difit` is the Rex plugin that `difit rex install` copies into Rex's config.
 
 ## Build, Test, and Development Commands
 

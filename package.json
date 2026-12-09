@@ -30,7 +30,10 @@
     "dist",
     "!dist/client/site-data",
     "!dist/site",
-    "README.md"
+    "lua",
+    "native/rex-webview",
+    "README.md",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "type": "module",
   "main": "./dist/cli/index.js",
@@ -41,9 +44,10 @@
     "dev": "node scripts/dev.js",
     "dev:site": "pnpm run build:cli && node scripts/export-site-data.js && vite --config vite.config.site.ts --open /",
     "dev:cli": "tsc --project tsconfig.cli.json && NODE_ENV=development node dist/cli/index.js",
-    "build": "pnpm run build:cli && vite build",
+    "build": "pnpm run build:cli && vite build && pnpm run build:rex-helper",
     "build:site": "pnpm run build:cli && GITHUB_PAGES=true vite build --config vite.config.site.ts",
     "build:cli": "tsc --project tsconfig.cli.json",
+    "build:rex-helper": "node scripts/build-rex-helper.mjs",
     "export:site-data": "node scripts/export-site-data.js",
     "package:vscode": "pnpm -C packages/vscode run package",
     "start": "pnpm run build && node dist/cli/index.js",
