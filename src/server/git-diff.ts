@@ -327,19 +327,21 @@ export class GitDiffParser {
       return undefined;
     }
 
+    // Index Unicode code points so a surrogate pair is encoded as one UTF-8 sequence.
+    const characters = Array.from(withoutPrefix);
     const bytes: number[] = [];
-    for (let i = 0; i < withoutPrefix.length; i++) {
-      const char = withoutPrefix[i];
+    for (let i = 0; i < characters.length; i++) {
+      const char = characters[i];
 
-      if (char === '\\' && i + 1 < withoutPrefix.length) {
-        const next = withoutPrefix[i + 1];
+      if (char === '\\' && i + 1 < characters.length) {
+        const next = characters[i + 1];
 
         if (/[0-7]/.test(next)) {
           let octal = next;
           let read = 1;
 
-          while (read < 3 && i + 1 + read < withoutPrefix.length) {
-            const candidate = withoutPrefix[i + 1 + read];
+          while (read < 3 && i + 1 + read < characters.length) {
+            const candidate = characters[i + 1 + read];
             if (!/[0-7]/.test(candidate)) {
               break;
             }

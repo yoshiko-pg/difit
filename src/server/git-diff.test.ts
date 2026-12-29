@@ -577,6 +577,22 @@ describe('GitDiffParser', () => {
       expect(result.path).toBe('テスト/file.txt');
     });
 
+    it('preserves non-BMP characters with core.quotePath=false', () => {
+      const file = 'docs/🚀.md';
+      const diff = [
+        `diff --git a/${file} b/${file}`,
+        `--- a/${file}`,
+        `+++ b/${file}`,
+        '@@ -1 +1 @@',
+        '-old',
+        '+new',
+      ].join('\n');
+
+      const result = (parser as any).parseFileBlock(diff);
+
+      expect(result.path).toBe(file);
+    });
+
     it('decodes unquoted octal escapes in diff headers', () => {
       const diffLines = [
         'diff --git a/some\\040folder/file\\040name.ts b/some\\040folder/file\\040name.ts',
